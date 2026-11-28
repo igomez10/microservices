@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -60,6 +61,7 @@ type CachedToken struct {
 	CreatedAt   time.Time `json:"created_at"`
 	Environment string    `json:"environment"`
 	Username    string    `json:"username"`
+	Scopes      []string  `json:"scopes,omitempty"`
 }
 
 // GetEnvironment returns the environment configuration for the given name
@@ -162,7 +164,7 @@ func saveCachedToken(token *CachedToken) error {
 }
 
 // isCachedTokenValid checks if the cached token is still valid
-func isCachedTokenValid(cached *CachedToken, envName, username string) bool {
+func isCachedTokenValid(cached *CachedToken, envName, username string, scopes []string) bool {
 	if cached == nil {
 		return false
 	}
@@ -183,6 +185,13 @@ func isCachedTokenValid(cached *CachedToken, envName, username string) bool {
 		return false
 	}
 
+	// A client-credentials token carries only the scopes it was issued for, so reuse it only if it covers them all.
+	for _, want := range scopes {
+		if !slices.Contains(cached.Scopes, want) {
+			return false
+		}
+	}
+
 	return true
 }
 
@@ -201,6 +210,9 @@ func requestToken(ctx context.Context, tokenEndpoint, username, password string,
 		ClientSecret: password,
 		TokenURL:     tokenEndpoint,
 		Scopes:       scopes,
+		// socialapp reads credentials only from the Basic header; auto-detect would retry with them in
+		// the body, which the server treats as anonymous and answers with a misleading 401.
+		AuthStyle: oauth2.AuthStyleInHeader,
 	}
 
 	tokenSource := oauthConfig.TokenSource(ctx)
@@ -212,7 +224,7 @@ func requestToken(ctx context.Context, tokenEndpoint, username, password string,
 	return token, nil
 }
 
-func cacheToken(token *oauth2.Token, environment, username string) error {
+func cacheToken(token *oauth2.Token, environment, username string, scopes []string) error {
 	expiresIn := int64(0)
 	if !token.Expiry.IsZero() {
 		expiresIn = int64(time.Until(token.Expiry).Seconds())
@@ -225,6 +237,7 @@ func cacheToken(token *oauth2.Token, environment, username string) error {
 		CreatedAt:   time.Now(),
 		Environment: environment,
 		Username:    username,
+		Scopes:      scopes,
 	}
 
 	return saveCachedToken(cachedToken)
@@ -237,7 +250,7 @@ func GetFreshTokenWithTokenEndpoint(ctx context.Context, cacheEnvironment, token
 		return nil, err
 	}
 
-	if err := cacheToken(token, cacheEnvironment, username); err != nil {
+	if err := cacheToken(token, cacheEnvironment, username, scopes); err != nil {
 		// Log warning but continue - caching is not critical
 		fmt.Fprintf(os.Stderr, "Warning: failed to cache token: %v\n", err)
 	}
@@ -264,7 +277,7 @@ func GetHTTPClient(ctx context.Context, envName, username, password string, scop
 		fmt.Fprintf(os.Stderr, "Warning: failed to load cached token: %v\n", err)
 	}
 
-	if isCachedTokenValid(cached, envName, username) {
+	if isCachedTokenValid(cached, envName, username, scopes) {
 		// Use cached token
 		token := &oauth2.Token{
 			AccessToken: cached.AccessToken,

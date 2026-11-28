@@ -32,7 +32,7 @@ func (s *AuthenticationService) GetAccessToken(ctx context.Context) (openapi.Imp
 			Code: http.StatusUnauthorized,
 			Body: openapi.Error{
 				Code:    http.StatusUnauthorized,
-				Message: fmt.Errorf("failed to resolve username").Error(),
+				Message: fmt.Errorf("no authenticated user: send client_id and client_secret in a Basic Authorization header to /api/v1/oauth/token").Error(),
 			},
 		}, nil
 	}
