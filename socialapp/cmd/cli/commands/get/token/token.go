@@ -74,7 +74,7 @@ func GetCmd() *cli.Command {
 				}
 
 				normalizedHostURL := fmt.Sprintf("%s://%s", scheme, host)
-				tokenEndpoint := normalizedHostURL + "/v1/oauth/token"
+				tokenEndpoint := normalizedHostURL + "/api/v1/oauth/token"
 				cacheEnvironment := "host:" + normalizedHostURL
 
 				token, err = auth.GetFreshTokenWithTokenEndpoint(

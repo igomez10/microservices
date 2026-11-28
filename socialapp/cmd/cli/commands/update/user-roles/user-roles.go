@@ -10,6 +10,7 @@ import (
 	"github.com/igomez10/microservices/socialapp/client"
 	"github.com/igomez10/microservices/socialapp/cmd/cli/cliflags"
 	"github.com/igomez10/microservices/socialapp/cmd/cli/pkg/auth"
+	"github.com/igomez10/microservices/socialapp/pkg/scopes"
 	"github.com/urfave/cli/v3"
 )
 
@@ -59,7 +60,7 @@ func GetCmd() *cli.Command {
 				return err
 			}
 
-			httpClient, err := auth.GetHTTPClient(ctx, envName, username, password, []string{"socialapp.users.update"})
+			httpClient, err := auth.GetHTTPClient(ctx, envName, username, password, []string{scopes.SocialappUsersRolesUpdate.String()})
 			if err != nil {
 				return fmt.Errorf("failed to get authenticated client: %w", err)
 			}
